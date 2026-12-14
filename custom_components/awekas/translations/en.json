@@ -41,11 +41,33 @@
         "title": "AWEKAS options",
         "data": {
           "interval": "Request interval",
-          "language": "Language"
+          "language": "Language",
+          "soil_moisture_unit": "Soil moisture unit"
         },
         "data_description": {
           "interval": "Seconds between two requests (60 to 3600).",
-          "language": "Language of the forecast texts from AWEKAS."
+          "language": "Language of the forecast texts from AWEKAS.",
+          "soil_moisture_unit": "Depending on the sensor, your station reports soil moisture as soil water tension (cbar) or as water content (%). Choose the unit your station uses."
+        }
+      },
+      "sensor_names": {
+        "title": "Names of the extra sensors",
+        "description": "Optionally give the extra sensors of your station their own names, e.g. \"Vegetable bed 10 cm\". Leave a field empty to use the default name.",
+        "data": {
+          "temp1": "Soil temperature 1",
+          "temp2": "Soil temperature 2",
+          "temp3": "Soil temperature 3",
+          "temp4": "Soil temperature 4",
+          "soilmoisture1": "Soil moisture 1",
+          "soilmoisture2": "Soil moisture 2",
+          "soilmoisture3": "Soil moisture 3",
+          "soilmoisture4": "Soil moisture 4",
+          "humidity1": "Extra humidity 1",
+          "humidity2": "Extra humidity 2",
+          "humidity3": "Extra humidity 3",
+          "humidity4": "Extra humidity 4",
+          "leafwetness1": "Leaf wetness 1",
+          "leafwetness2": "Leaf wetness 2"
         }
       }
     }
@@ -61,6 +83,12 @@
         "fr": "Français",
         "nl": "Nederlands",
         "pl": "Polski"
+      }
+    },
+    "soil_moisture_unit": {
+      "options": {
+        "cbar": "cbar (soil water tension)",
+        "percent": "% (water content)"
       }
     }
   },

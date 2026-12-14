@@ -106,3 +106,13 @@ def test_current_condition() -> None:
     assert current_condition(0, False, 1.7, 1000) == "sunny"
     # no forecast (no Stationsweb)
     assert current_condition(0, False, 1.7, None) is None
+
+
+def test_forecast_condition_icon_fallback() -> None:
+    """Without a known fc_code the icon number decides."""
+    assert forecast_condition(None, 302) == "rainy"
+    assert forecast_condition(9999, 113) == "sunny"
+    assert forecast_condition("", "332") == "snowy"
+    assert forecast_condition(1006, 113) == "cloudy"  # a known code wins
+    assert forecast_condition(None, None) is None
+    assert forecast_condition(9999, 999) is None

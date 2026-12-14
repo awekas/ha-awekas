@@ -243,10 +243,29 @@ def awekas_condition(code: Any, raining: Any = None) -> str | None:
     return None
 
 
-def forecast_condition(code: Any) -> str | None:
-    """Map a forecast condition code to a HA weather condition."""
+# Forecast icon numbers (fc_icon) -> forecast condition codes (fc_code).
+# Used when fc_code is missing or unknown, so that every day gets an icon.
+FORECAST_ICON_CODES: dict[int, int] = {
+    113: 1000, 116: 1003, 119: 1006, 122: 1009, 143: 1030, 176: 1063,
+    179: 1066, 182: 1069, 185: 1072, 200: 1087, 227: 1114, 230: 1117,
+    248: 1135, 260: 1147, 263: 1150, 266: 1153, 281: 1168, 284: 1171,
+    293: 1180, 296: 1183, 299: 1186, 302: 1189, 305: 1192, 308: 1195,
+    311: 1198, 314: 1201, 317: 1204, 320: 1207, 323: 1210, 326: 1213,
+    329: 1216, 332: 1219, 335: 1222, 338: 1225, 350: 1237, 353: 1240,
+    356: 1243, 359: 1246, 362: 1249, 365: 1252, 368: 1255, 371: 1258,
+    374: 1261, 377: 1264, 386: 1273, 389: 1276, 392: 1279, 395: 1282,
+}  # fmt: skip
+
+
+def forecast_condition(code: Any, icon: Any = None) -> str | None:
+    """Map a forecast condition code (or, as fallback, the icon) to a HA condition."""
     value = to_int(code)
-    return None if value is None else FORECAST_CONDITIONS.get(value)
+    if value is not None and value in FORECAST_CONDITIONS:
+        return FORECAST_CONDITIONS[value]
+    icon_value = to_int(icon)
+    if icon_value is not None and icon_value in FORECAST_ICON_CODES:
+        return FORECAST_CONDITIONS[FORECAST_ICON_CODES[icon_value]]
+    return None
 
 
 # conditions that mean precipitation - not shown when the station measures none
@@ -263,7 +282,7 @@ SNOW_TEMPERATURE = 1.0  # °C, at or below: precipitation is shown as snow
 
 
 def current_condition(
-    code: Any, raining: Any, temperature: Any, forecast_today: Any
+    code: Any, raining: Any, temperature: Any, forecast_today: Any, forecast_icon: Any = None
 ) -> str | None:
     """Current condition of the station.
 
@@ -279,7 +298,7 @@ def current_condition(
     if to_bool(raining):
         temp = to_float(temperature)
         return "snowy" if temp is not None and temp <= SNOW_TEMPERATURE else "rainy"
-    condition = forecast_condition(forecast_today)
+    condition = forecast_condition(forecast_today, forecast_icon)
     if condition in PRECIPITATION_CONDITIONS:
         return "cloudy"
     return condition

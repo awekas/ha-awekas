@@ -41,11 +41,33 @@
         "title": "AWEKAS Optionen",
         "data": {
           "interval": "Abfrageintervall",
-          "language": "Sprache"
+          "language": "Sprache",
+          "soil_moisture_unit": "Einheit der Bodenfeuchte"
         },
         "data_description": {
           "interval": "Sekunden zwischen zwei Abfragen (60 bis 3600).",
-          "language": "Sprache der Vorhersagetexte von AWEKAS."
+          "language": "Sprache der Vorhersagetexte von AWEKAS.",
+          "soil_moisture_unit": "Je nach Sensor meldet deine Station die Bodenfeuchte als Saugspannung (cbar) oder als Wassergehalt (%). Wähle die Einheit, die deine Station verwendet."
+        }
+      },
+      "sensor_names": {
+        "title": "Namen der Zusatzsensoren",
+        "description": "Hier kannst du den Zusatzsensoren deiner Station eigene Namen geben, z. B. „Gemüsebeet 10 cm“. Ein leeres Feld verwendet den Standardnamen.",
+        "data": {
+          "temp1": "Bodentemperatur 1",
+          "temp2": "Bodentemperatur 2",
+          "temp3": "Bodentemperatur 3",
+          "temp4": "Bodentemperatur 4",
+          "soilmoisture1": "Bodenfeuchte 1",
+          "soilmoisture2": "Bodenfeuchte 2",
+          "soilmoisture3": "Bodenfeuchte 3",
+          "soilmoisture4": "Bodenfeuchte 4",
+          "humidity1": "Zusätzliche Luftfeuchtigkeit 1",
+          "humidity2": "Zusätzliche Luftfeuchtigkeit 2",
+          "humidity3": "Zusätzliche Luftfeuchtigkeit 3",
+          "humidity4": "Zusätzliche Luftfeuchtigkeit 4",
+          "leafwetness1": "Blattnässe 1",
+          "leafwetness2": "Blattnässe 2"
         }
       }
     }
@@ -61,6 +83,12 @@
         "fr": "Français",
         "nl": "Nederlands",
         "pl": "Polski"
+      }
+    },
+    "soil_moisture_unit": {
+      "options": {
+        "cbar": "cbar (Saugspannung)",
+        "percent": "% (Wassergehalt)"
       }
     }
   },

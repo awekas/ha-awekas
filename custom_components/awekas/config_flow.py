@@ -38,14 +38,21 @@ from .api import (
 from .const import (
     CONF_INTERVAL,
     CONF_LANGUAGE,
+    CONF_SENSOR_NAMES,
+    CONF_SOIL_MOISTURE_UNIT,
     DEFAULT_INTERVAL,
     DOMAIN,
+    EXTRA_SENSOR_KEYS,
     LOGGER,
     MAX_INTERVAL,
+    MAX_NAME_LENGTH,
     MIN_INTERVAL,
+    SOIL_UNIT_CBAR,
+    SOIL_UNIT_PERCENT,
     SUPPORTED_LANGUAGES,
 )
 from .coordinator import clamp_interval
+from .entity import async_registered_keys
 from .util import InvalidKeyFormat, normalize_key, to_int, to_text
 
 KEY_SCHEMA = vol.Schema(
@@ -145,18 +152,26 @@ class AwekasConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class AwekasOptionsFlow(OptionsFlow):
-    """Request interval and language."""
+    """Interval, language, soil moisture unit and names of the extra sensors."""
+
+    def __init__(self) -> None:
+        """Initialize."""
+        self._options: dict[str, Any] = {}
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Manage the options."""
         if user_input is not None:
+            self._options = {
+                CONF_INTERVAL: clamp_interval(user_input.get(CONF_INTERVAL)),
+                CONF_LANGUAGE: user_input.get(CONF_LANGUAGE, "system"),
+                CONF_SOIL_MOISTURE_UNIT: user_input.get(CONF_SOIL_MOISTURE_UNIT, SOIL_UNIT_CBAR),
+            }
+            if self._extra_sensor_keys():
+                return await self.async_step_sensor_names()
             return self.async_create_entry(
-                data={
-                    CONF_INTERVAL: clamp_interval(user_input.get(CONF_INTERVAL)),
-                    CONF_LANGUAGE: user_input.get(CONF_LANGUAGE, "system"),
-                }
+                data={**self._options, CONF_SENSOR_NAMES: self._current_names()}
             )
 
         options = self.config_entry.options
@@ -183,6 +198,55 @@ class AwekasOptionsFlow(OptionsFlow):
                         mode=SelectSelectorMode.DROPDOWN,
                     )
                 ),
+                vol.Required(
+                    CONF_SOIL_MOISTURE_UNIT,
+                    default=options.get(CONF_SOIL_MOISTURE_UNIT, SOIL_UNIT_CBAR),
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[SOIL_UNIT_CBAR, SOIL_UNIT_PERCENT],
+                        translation_key="soil_moisture_unit",
+                        mode=SelectSelectorMode.LIST,
+                    )
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)
+
+    async def async_step_sensor_names(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Own names for the extra sensors (soil temperature, soil moisture, ...)."""
+        keys = self._extra_sensor_keys()
+        if user_input is not None:
+            names = {
+                key: name
+                for key in keys
+                if (name := " ".join(str(user_input.get(key) or "").split())[:MAX_NAME_LENGTH])
+            }
+            return self.async_create_entry(data={**self._options, CONF_SENSOR_NAMES: names})
+
+        current = self._current_names()
+        schema = vol.Schema(
+            {
+                vol.Optional(key, description={"suggested_value": current.get(key, "")}): (
+                    TextSelector()
+                )
+                for key in keys
+            }
+        )
+        return self.async_show_form(step_id="sensor_names", data_schema=schema)
+
+    def _current_names(self) -> dict[str, str]:
+        names = self.config_entry.options.get(CONF_SENSOR_NAMES)
+        return dict(names) if isinstance(names, dict) else {}
+
+    def _extra_sensor_keys(self) -> list[str]:
+        """Extra sensors this station has (with a value or already created)."""
+        registered = async_registered_keys(self.hass, self.config_entry, "sensor")
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        current = coordinator.data.section("current") if coordinator and coordinator.data else {}
+        return [
+            key
+            for key in EXTRA_SENSOR_KEYS
+            if key in registered or current.get(key) is not None
+        ]

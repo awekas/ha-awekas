@@ -47,6 +47,8 @@ Options (**Configure** on the integration card):
 |---|---|
 | Request interval | Seconds between two requests. Minimum 60 s, default 60 s. |
 | Language | Language of the forecast texts. Default: Home Assistant system language (de, en, es, it, fr, nl, pl; otherwise English). |
+| Soil moisture unit | cbar (soil water tension, default) or % (water content), depending on your soil moisture sensor. |
+| Names of the extra sensors | Second page of the options: own names for soil temperature, soil moisture, extra humidity and leaf wetness sensors, e.g. "Vegetable bed 10 cm". Shown only for the sensors your station has. |
 
 If the key becomes invalid, the integration stops querying and Home Assistant asks you to enter a new key.
 
@@ -89,6 +91,12 @@ Please report problems as an [issue](https://github.com/awekas/ha-awekas/issues)
 It contains the raw data of your station, but neither your API key nor the exact position.
 
 ## Changelog
+
+### 0.1.3 (2026-12-14)
+
+- new option "Soil moisture unit": soil moisture 1–4 can be shown in % (water content) instead of cbar (soil water tension), depending on the sensor of the station
+- new options page "Names of the extra sensors": soil temperature, soil moisture, extra humidity and leaf wetness sensors can get their own names
+- forecast: days without a known condition code now get their icon from the forecast icon number; unknown codes are logged once (issue #2)
 
 ### 0.1.2 (2026-11-26)
 

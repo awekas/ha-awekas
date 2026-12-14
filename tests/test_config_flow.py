@@ -16,7 +16,13 @@ from custom_components.awekas.api import (
     AwekasConnectionError,
     AwekasQuotaError,
 )
-from custom_components.awekas.const import CONF_INTERVAL, CONF_LANGUAGE, DOMAIN
+from custom_components.awekas.const import (
+    CONF_INTERVAL,
+    CONF_LANGUAGE,
+    CONF_SENSOR_NAMES,
+    CONF_SOIL_MOISTURE_UNIT,
+    DOMAIN,
+)
 
 from .conftest import load_fixture
 
@@ -135,9 +141,24 @@ async def test_options(
     result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_INTERVAL: 120, CONF_LANGUAGE: "en"}
+        result["flow_id"],
+        {CONF_INTERVAL: 120, CONF_LANGUAGE: "en", CONF_SOIL_MOISTURE_UNIT: "percent"},
+    )
+    # second step: names of the extra sensors the station has
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "sensor_names"
+    fields = {str(key) for key in result["data_schema"].schema}
+    assert fields == {"temp1", "temp2", "soilmoisture1", "leafwetness1"}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"temp1": "  Vegetable   bed 10 cm ", "temp2": ""}
     )
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert mock_config_entry.options == {CONF_INTERVAL: 120, CONF_LANGUAGE: "en"}
+    assert mock_config_entry.options == {
+        CONF_INTERVAL: 120,
+        CONF_LANGUAGE: "en",
+        CONF_SOIL_MOISTURE_UNIT: "percent",
+        CONF_SENSOR_NAMES: {"temp1": "Vegetable bed 10 cm"},
+    }
     mock_client.async_get_current.assert_called_with("en")

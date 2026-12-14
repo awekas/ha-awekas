@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any
 
@@ -34,6 +34,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from . import AwekasConfigEntry
+from .const import CONF_SENSOR_NAMES, CONF_SOIL_MOISTURE_UNIT, SOIL_UNIT_PERCENT
 from .coordinator import AwekasCoordinator, AwekasData
 from .entity import AwekasEntity, async_registered_keys
 from .util import (
@@ -297,6 +298,21 @@ SENSORS.append(
 )
 
 
+def for_entry(
+    description: AwekasSensorEntityDescription, entry: AwekasConfigEntry
+) -> AwekasSensorEntityDescription:
+    """Adapt a description to the options of the entry (soil moisture unit)."""
+    if description.key.startswith("soilmoisture") and (
+        entry.options.get(CONF_SOIL_MOISTURE_UNIT) == SOIL_UNIT_PERCENT
+    ):
+        return replace(
+            description,
+            device_class=SensorDeviceClass.MOISTURE,
+            native_unit_of_measurement=PERCENTAGE,
+        )
+    return description
+
+
 def should_create(description: AwekasSensorEntityDescription, data: AwekasData) -> bool:
     """AWEKAS delivers all fields; null means the station does not have this sensor."""
     return data.section(description.section).get(description.field) is not None
@@ -315,6 +331,7 @@ async def async_setup_entry(
     """
     coordinator = entry.runtime_data
     registered = async_registered_keys(hass, entry, "sensor")
+    names = entry.options.get(CONF_SENSOR_NAMES) or {}
     created: set[str] = set()
 
     @callback
@@ -327,7 +344,12 @@ async def async_setup_entry(
         ]
         if new:
             created.update(description.key for description in new)
-            async_add_entities([AwekasSensor(coordinator, description) for description in new])
+            async_add_entities(
+                [
+                    AwekasSensor(coordinator, for_entry(description, entry), names.get(description.key))
+                    for description in new
+                ]
+            )
 
     _async_add_new()
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new))
@@ -339,11 +361,16 @@ class AwekasSensor(AwekasEntity, SensorEntity):
     entity_description: AwekasSensorEntityDescription
 
     def __init__(
-        self, coordinator: AwekasCoordinator, description: AwekasSensorEntityDescription
+        self,
+        coordinator: AwekasCoordinator,
+        description: AwekasSensorEntityDescription,
+        name: str | None = None,
     ) -> None:
-        """Initialize the sensor."""
+        """Initialize the sensor; `name` = own name from the options, if any."""
         super().__init__(coordinator, description.key)
         self.entity_description = description
+        if name:
+            self._attr_name = name
 
     @property
     def native_value(self) -> StateType | datetime | date:

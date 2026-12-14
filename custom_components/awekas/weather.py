@@ -21,7 +21,7 @@ from homeassistant.helpers.sun import is_up
 from homeassistant.util import dt as dt_util
 
 from . import AwekasConfigEntry
-from .const import ATTRIBUTION
+from .const import ATTRIBUTION, LOGGER
 from .coordinator import AwekasCoordinator
 from .util import current_condition, forecast_condition, to_float, to_int
 
@@ -53,6 +53,7 @@ class AwekasWeather(SingleCoordinatorWeatherEntity[AwekasCoordinator]):
         """Initialize the weather entity."""
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.config_entry.unique_id}_weather"
+        self._logged_unknown: set[tuple] = set()
         self._attr_device_info = coordinator.device_info
         # the forecast is only delivered with an active AWEKAS Stationsweb subscription
         if coordinator.data.section("forecast"):
@@ -71,6 +72,7 @@ class AwekasWeather(SingleCoordinatorWeatherEntity[AwekasCoordinator]):
             self._current.get("itsraining"),
             self._current.get("temperature"),
             today.get("fc_code") if isinstance(today, dict) else None,
+            today.get("fc_icon") if isinstance(today, dict) else None,
         )
         if condition == "sunny" and not is_up(self.hass):
             return "clear-night"
@@ -121,6 +123,20 @@ class AwekasWeather(SingleCoordinatorWeatherEntity[AwekasCoordinator]):
         """Return the UV index."""
         return to_float(self._current.get("uv"))
 
+    def _forecast_condition(self, values: dict) -> str | None:
+        """Condition of a forecast day; unknown codes are logged once."""
+        condition = forecast_condition(values.get("fc_code"), values.get("fc_icon"))
+        if condition is None:
+            unknown = (values.get("fc_code"), values.get("fc_icon"))
+            if unknown not in self._logged_unknown:
+                self._logged_unknown.add(unknown)
+                LOGGER.warning(
+                    "Unknown AWEKAS forecast code %s (icon %s), please report it at "
+                    "https://github.com/awekas/ha-awekas/issues",
+                    *unknown,
+                )
+        return condition
+
     @callback
     def _async_forecast_daily(self) -> list[Forecast] | None:
         """Return the daily forecast (today and the next five days)."""
@@ -139,7 +155,7 @@ class AwekasWeather(SingleCoordinatorWeatherEntity[AwekasCoordinator]):
             result.append(
                 Forecast(
                     datetime=start.isoformat(),
-                    condition=forecast_condition(values.get("fc_code")),
+                    condition=self._forecast_condition(values),
                     native_temperature=to_float(values.get("fc_temp_max")),
                     native_templow=to_float(values.get("fc_temp_min")),
                     native_precipitation=to_float(values.get("fc_rainsum")),

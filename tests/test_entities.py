@@ -201,3 +201,58 @@ async def test_weather_without_forecast(
     mock_client.async_get_current.return_value = current
     await _setup(hass, mock_config_entry)
     assert hass.states.get(_entity_id(hass, "weather", "weather")).state == "unknown"
+
+
+async def test_soil_moisture_unit(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """Soil moisture is shown in cbar by default and in % when chosen in the options."""
+    await _setup(hass, mock_config_entry)
+    entity_id = _entity_id(hass, "sensor", "soilmoisture1")
+    assert hass.states.get(entity_id).attributes["unit_of_measurement"] == "cbar"
+
+    hass.config_entries.async_update_entry(
+        mock_config_entry, options={"soil_moisture_unit": "percent"}
+    )
+    await hass.async_block_till_done()  # the options listener reloads the entry
+
+    state = hass.states.get(entity_id)
+    assert state.attributes["unit_of_measurement"] == "%"
+    assert state.attributes["device_class"] == "moisture"
+    assert float(state.state) == 17
+
+
+async def test_forecast_icon_fallback(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """A forecast day without a known fc_code gets its condition from fc_icon."""
+    current = load_fixture("current.json")
+    current["forecast"]["day3"]["fc_code"] = None
+    current["forecast"]["day3"]["fc_icon"] = 119
+    mock_client.async_get_current.return_value = current
+    await _setup(hass, mock_config_entry)
+    entity_id = _entity_id(hass, "weather", "weather")
+    response = await hass.services.async_call(
+        WEATHER_DOMAIN,
+        SERVICE_GET_FORECASTS,
+        {"entity_id": entity_id, "type": "daily"},
+        blocking=True,
+        return_response=True,
+    )
+    assert response[entity_id]["forecast"][3]["condition"] == "cloudy"
+
+
+async def test_own_sensor_name(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """An extra sensor shows the name given in the options."""
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        mock_config_entry, options={"sensor_names": {"temp1": "Vegetable bed 10 cm"}}
+    )
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    state = hass.states.get(_entity_id(hass, "sensor", "temp1"))
+    assert state.attributes["friendly_name"] == "AWEKAS Micheldorf Vegetable bed 10 cm"
+    state = hass.states.get(_entity_id(hass, "sensor", "temp2"))
+    assert state.attributes["friendly_name"] == "AWEKAS Micheldorf Soil temperature 2"
